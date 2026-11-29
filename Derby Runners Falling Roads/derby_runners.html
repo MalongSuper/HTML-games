@@ -999,7 +999,13 @@
             { id: 39, name: "Mr C.B.", speed: 91, stamina: 56, power: 72, skill: 87, gut: 53, wit: 78,
                 isNew: true, visuals: { hair: '#B58A60', skin: '#ffcdce', clothes: '#2E7D32', accent: '#FFFFFF' } },
             { id: 40, name: "Sirius Symboli", speed: 84, stamina: 47, power: 85, skill: 92, gut: 75, wit: 69,
-                isNew: true, visuals: { hair: '#4E342E', skin: '#ffcdce', clothes: '#2E7D32', accent: '#212121' } }
+                isNew: true, visuals: { hair: '#4E342E', skin: '#ffcdce', clothes: '#2E7D32', accent: '#212121' } },
+
+            // ── NEW RUNNERS: Gentildonna & Narita Top Road ──
+            { id: 41, name: "Gentildonna", speed: 79, stamina: 63, power: 95, skill: 92, gut: 81, wit: 72,
+                isNew: true, visuals: { hair: '#3E2723', skin: '#ffcdce', clothes: '#D32F2F', accent: '#212121' } },
+            { id: 42, name: "Narita Top Road", speed: 92, stamina: 61, power: 73, skill: 85, gut: 71, wit: 63,
+                isNew: true, visuals: { hair: '#F2D670', skin: '#ffcdce', clothes: '#7B1FA2', accent: '#FFFFFF' } }
         ];
 
         const GAME = {
@@ -1639,7 +1645,8 @@
                 cCtx.quadraticCurveTo(-25, -60, -20, -30);
                 cCtx.quadraticCurveTo(-10, -50, -5, -65);
                 cCtx.fill();
-            } else if (id === 38) {
+            } else if (id === 38 || id === 41 || id === 42) {
+                // short hair (TM Opera O, Gentildonna, Narita Top Road)
                 cCtx.fillRect(-16, -66, 32, 25);
             } else if (id === 39) {
                 cCtx.fillRect(-16, -66, 32, 28);
@@ -1864,7 +1871,7 @@
                 cCtx.restore();
             }
 
-            if (id === 38) { // TM Opera O Crown
+            if (id === 38 || id === 41) { // Crown (TM Opera O, Gentildonna)
                 cCtx.fillStyle = '#FFD700'; // Gold crown
                 cCtx.beginPath();
                 cCtx.moveTo(-8, -84);
@@ -2040,6 +2047,16 @@
                 cCtx.fillStyle = '#FF9800';
                 cCtx.fillRect(12, -84, 6, 6);
                 cCtx.fillStyle = '#FF69B4';
+                cCtx.fillRect(13, -83, 4, 2);
+            } else if (id === 41) { // Gentildonna
+                cCtx.fillStyle = '#D32F2F';
+                cCtx.fillRect(12, -84, 6, 6);
+                cCtx.fillStyle = '#212121';
+                cCtx.fillRect(13, -83, 4, 2);
+            } else if (id === 42) { // Narita Top Road
+                cCtx.fillStyle = '#7B1FA2';
+                cCtx.fillRect(12, -84, 6, 6);
+                cCtx.fillStyle = '#FFFFFF';
                 cCtx.fillRect(13, -83, 4, 2);
             }
 
