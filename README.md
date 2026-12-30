@@ -1,6 +1,6 @@
-# Vibe Coding Games
+# HTML Games
 
-A collection of games created through **Vibe Coding**, using multiple AI models to design, generate, debug, and refine playable games.
+A collection of HTML games created through **Vibe Coding**, using multiple AI models to design, generate, debug, and refine playable games.
 
 ## Results
 
