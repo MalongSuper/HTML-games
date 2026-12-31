@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twisty Gomoku</title>
+<style>
+  :root {
+    --bg-1: #fffbea;
+    --bg-2: #fbeaa6;
+    --ink: #4a2f14;
+    --ink-soft: #7d623f;
+    --chestnut: #cf9a6b;
+    --chestnut-dark: #8a5a34;
+    --accent: #b42828;
+    --card: rgba(255, 253, 242, 0.78);
+    --edge: rgba(138, 90, 52, 0.22);
+    --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-family: var(--sans);
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 12% 15%, rgba(255, 214, 74, 0.35), transparent 38%),
+      radial-gradient(circle at 88% 82%, rgba(240, 180, 60, 0.30), transparent 42%),
+      linear-gradient(160deg, var(--bg-1), var(--bg-2));
+    background-attachment: fixed;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+  }
+
+  .screen { display: none; width: 100%; flex-direction: column; align-items: center; }
+  .screen.active { display: flex; animation: enter 0.35s ease-out; }
+  @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  button { font-family: inherit; color: inherit; cursor: pointer; outline: none; }
+  button:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+
+  /* ---------- Menu ---------- */
+  #menu { max-width: 520px; gap: 18px; }
+
+  h1 {
+    display: flex;
+    align-items: center;
+    font-family: var(--serif);
+    font-size: clamp(3rem, 14vw, 5.2rem);
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+  }
+  h1 span { display: inline-block; animation: letter 0.6s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+  h1 span:nth-child(2) { animation-delay: 0.08s; }
+  h1 span:nth-child(3) { animation-delay: 0.16s; }
+  h1 span:nth-child(4) { animation-delay: 0.24s; }
+  h1 span:nth-child(5) { animation-delay: 0.32s; }
+  h1 span:nth-child(6) { animation-delay: 0.40s; }
+  h1 .o {
+    width: 0.66em;
+    height: 0.66em;
+    margin: 0.12em 0.04em 0;
+    border-radius: 50%;
+    box-shadow: 0 0.07em 0.12em rgba(74, 47, 20, 0.35);
+    animation: letter 0.6s cubic-bezier(.3, 1.6, .5, 1) backwards, bob 2.6s ease-in-out 1.2s infinite;
+  }
+  h1 .o.black { background: radial-gradient(circle at 35% 30%, #666, #141414 65%); animation-delay: 0.08s, 1.2s; }
+  h1 .o.white { background: radial-gradient(circle at 35% 30%, #fff, #f1ede2 55%, #c9bfa8); animation-delay: 0.24s, 2.5s; }
+  @keyframes letter { from { opacity: 0; transform: translateY(-0.6em); } to { opacity: 1; transform: none; } }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.1em); } }
+
+  #demo { width: min(100%, 360px); aspect-ratio: 9 / 5; border-radius: 14px; box-shadow: 0 12px 28px rgba(122, 78, 30, 0.28); }
+
+  .group { width: 100%; text-align: center; }
+  .group h2 { font-size: 0.95rem; font-weight: 600; color: var(--ink-soft); margin-bottom: 8px; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .option {
+    background: var(--card);
+    border: 2px solid var(--edge);
+    border-radius: 14px;
+    padding: 12px 8px;
+    transition: transform 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  }
+  .option:hover { transform: translateY(-2px); border-color: var(--chestnut); box-shadow: 0 8px 18px rgba(122, 78, 30, 0.18); }
+  .option strong { display: block; font-size: 1.1rem; }
+  .option small { display: block; margin-top: 3px; color: var(--ink-soft); font-size: 0.8rem; }
+  .option[aria-pressed="true"] { background: var(--chestnut-dark); border-color: var(--chestnut-dark); color: #fff8e6; }
+  .option[aria-pressed="true"] small { color: #f5ddb8; }
+
+  .link {
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--chestnut-dark);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .link:hover { color: var(--accent); }
+
+  /* ---------- How to play ---------- */
+  dialog {
+    margin: auto;
+    width: min(92vw, 460px);
+    max-height: 86vh;
+    overflow-y: auto;
+    padding: 22px 24px;
+    color: var(--ink);
+    background: #fffdf2;
+    border: 2px solid var(--chestnut);
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(74, 47, 20, 0.35);
+    line-height: 1.5;
+  }
+  dialog::backdrop { background: rgba(60, 38, 14, 0.45); }
+  dialog h2 { font-family: var(--serif); font-size: 1.6rem; outline: none; }
+  dialog h3 { margin: 14px 0 4px; font-size: 1rem; color: var(--chestnut-dark); }
+  dialog ul { padding-left: 20px; font-size: 0.93rem; }
+  dialog form { margin-top: 18px; text-align: center; }
+
+  /* ---------- Game ---------- */
+  #game { max-width: 780px; gap: 10px; }
+
+  .bar { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+  .bar h2 { font-family: var(--serif); font-size: 1.6rem; }
+  .btn {
+    background: var(--card);
+    border: 2px solid var(--edge);
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-weight: 600;
+    justify-self: start;
+  }
+  .btn:last-child { justify-self: end; }
+  .btn:hover { border-color: var(--chestnut); }
+  .btn.pulse { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 440px; }
+  .player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--card);
+    border: 2px solid var(--edge);
+    border-radius: 12px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .player div { opacity: 0.55; }
+  .player.active { border-color: var(--accent); box-shadow: 0 6px 14px rgba(180, 40, 40, 0.18); }
+  .player.active div { opacity: 1; }
+  .dot { flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
+  .dot.black { background: radial-gradient(circle at 35% 30%, #666, #141414 65%); }
+  .dot.white { background: radial-gradient(circle at 35% 30%, #fff, #f1ede2 55%, #c9bfa8); }
+  .player strong { display: block; font-size: 0.95rem; }
+  .player small { display: block; color: var(--ink-soft); font-size: 0.75rem; }
+
+  #status { min-height: 1.5em; font-size: 1.15rem; font-weight: 700; color: var(--accent); text-align: center; }
+  #board { display: block; border-radius: 14px; box-shadow: 0 16px 36px rgba(122, 78, 30, 0.32); touch-action: manipulation; outline: none; }
+  #info { font-size: 0.8rem; color: var(--ink-soft); text-align: center; min-height: 2.4em; }
+
+  /* ---------- Winner and confirm pop-ups ---------- */
+  .popup { width: min(90vw, 360px); text-align: center; }
+  .popup p { margin-top: 6px; color: var(--ink-soft); }
+  .popup .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #resultDialog::backdrop { background: rgba(60, 38, 14, 0.25); }
+  .medals { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
+  .medals .dot { width: 44px; height: 44px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  h1 { flex-wrap: wrap; justify-content: center; text-align: center; }
+  h1 .twisty { flex-basis: 100%; font-size: 0.55em; color: var(--accent); }
+  .bar h2 { font-size: clamp(1.15rem, 5.5vw, 1.6rem); white-space: nowrap; }
+  #banner { position: fixed; left: 50%; top: 18%; z-index: 5; width: min(90vw, 460px); translate: -50% 0; padding: 14px; border-radius: 12px; background: #4a2f14; color: #fff; font-weight: 700; text-align: center; visibility: hidden; pointer-events: none; }
+  #banner.show { visibility: visible; animation: pop 0.45s ease-out; }
+  #banner.shield { background: #1d6391; }
+  #banner.lock { background: #6b2a8f; animation: shake 0.5s; }
+  #banner.recover { background: #2f7a43; }
+  #banner.disguise { background: #111; }
+  .player.stunned { outline: 3px dashed #6b2a8f; }
+  @keyframes pop { from { scale: 0.5; opacity: 0; } }
+  @keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+</style>
+</head>
+<body>
+
+<main id="menu" class="screen active">
+  <h1 aria-label="Twisty Gomoku">
+    <span class="twisty" aria-hidden="true">Twisty</span>
+    <span aria-hidden="true">G</span><span class="o black" aria-hidden="true"></span><span aria-hidden="true">M</span><span class="o white" aria-hidden="true"></span><span aria-hidden="true">K</span><span aria-hidden="true">U</span>
+  </h1>
+
+  <canvas id="demo" aria-hidden="true"></canvas>
+
+  <section class="group">
+    <h2>Choose a mode to start</h2>
+    <div class="options">
+      <button class="option" data-mode="pvp"><strong>Player vs Player</strong><small>Two players, one screen</small></button>
+      <button class="option" data-mode="cpu"><strong>Player vs CPU</strong><small>Random player moves first</small></button>
+    </div>
+  </section>
+
+  <button class="link" id="howBtn" aria-haspopup="dialog">How to play</button>
+</main>
+
+<dialog id="howDialog" aria-labelledby="howTitle">
+  <h2 id="howTitle" tabindex="-1" autofocus>How to play</h2>
+
+  <h3>Goal</h3>
+  <ul>
+    <li>Line up your stones in an unbroken row: across, down or diagonally.</li>
+    <li>On the 15 × 15 board, get <b>5</b> or more in a row.</li>
+  </ul>
+
+  <h3>Turns</h3>
+  <ul>
+    <li>Black moves first, then players take turns placing one stone on an empty square.</li>
+    <li>Stones never move and are never captured.</li>
+    <li>If the board fills with no winning line, the game is a draw.</li>
+  </ul>
+
+  <h3>Superpowers</h3>
+  <ul>
+    <li>Three times a match, at around 34, 68 and 113 stones on the board, a random player gets one power.</li>
+    <li>Ice Barrier (30%): freeze one row and one column. Removal (30%): take away three opponent stones. Swap (20%): make three of them yours.</li>
+    <li>Turn Lock (10%): your opponent skips 3 or 4 turns, or rarely 5. Hidden Board (10%): every stone looks like yours until the game ends.</li>
+  </ul>
+
+  <h3>Modes</h3>
+  <ul>
+    <li><b>Player vs Player:</b> Player 1 is Black, Player 2 is White, on the same screen.</li>
+    <li><b>Player vs CPU:</b> each new game randomly picks who starts (50/50). Whoever starts plays Black.</li>
+  </ul>
+
+  <h3>Controls</h3>
+  <ul>
+    <li>Click or tap a square to place a stone.</li>
+    <li>Keyboard: click the board or Tab to it, move with the arrow keys, place with Enter or Space.</li>
+    <li>Press <b>R</b> to restart and <b>Esc</b> to return to the menu. During a game you are asked to confirm first.</li>
+  </ul>
+
+  <h3>Tips</h3>
+  <ul>
+    <li>Block a row of three that is open at both ends before it becomes four.</li>
+    <li>Try to make two threats at once, because your opponent can only block one.</li>
+  </ul>
+
+  <form method="dialog"><button class="btn">Got it</button></form>
+</dialog>
+
+<main id="game" class="screen">
+  <div class="bar">
+    <button class="btn" id="menuBtn">← Menu</button>
+    <h2>Twisty Gomoku</h2>
+    <button class="btn" id="restartBtn">Restart</button>
+  </div>
+
+  <div class="players">
+    <div class="player" id="p1"><span class="dot black"></span><div><strong></strong><small></small></div></div>
+    <div class="player" id="p2"><span class="dot white"></span><div><strong></strong><small></small></div></div>
+  </div>
+
+  <div id="status" role="status"></div>
+  <canvas id="board" tabindex="0" aria-label="Twisty Gomoku board. Use the arrow keys and Enter, or click a square."></canvas>
+  <div id="info"></div>
+  <div id="banner" role="status"></div>
+</main>
+
+<dialog id="resultDialog" class="popup" aria-labelledby="resultTitle" aria-describedby="resultText">
+  <div class="medals" id="resultStones" aria-hidden="true"></div>
+  <h2 id="resultTitle"></h2>
+  <p id="resultText"></p>
+  <div class="actions">
+    <button class="btn primary" id="againBtn" autofocus>Restart game</button>
+    <button class="btn" id="homeBtn">Main menu</button>
+  </div>
+</dialog>
+
+<dialog id="confirmDialog" class="popup" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <h2 id="confirmTitle"></h2>
+  <p id="confirmText">Your current game will be lost.</p>
+  <form method="dialog" class="actions">
+    <button class="btn" value="no" autofocus>Cancel</button>
+    <button class="btn primary" value="yes" id="confirmYes"></button>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   SFX: procedural sound (Web Audio), no audio files
+   ===================================================================== */
+const SFX = (() => {
+  let ctx = null, master = null, noise = null;
+  const lastPlayed = {};
+
+  function unlock() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!ctx) {
+      ctx = new AudioCtx();
+      master = ctx.createDynamicsCompressor();
+      master.connect(ctx.destination);
+      noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.2), ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state === "suspended") ctx.resume();
+  }
+
+  function throttled(name, gap) {
+    const now = performance.now();
+    if (now - (lastPlayed[name] || -Infinity) < gap) return true;
+    lastPlayed[name] = now;
+    return false;
+  }
+
+  function envelope(source, start, length, volume) {
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    source.connect(gain);
+    gain.connect(master);
+    source.start(start);
+    source.stop(start + length + 0.02);
+  }
+
+  function tone(freq, delay, length, volume, type = "sine", endFreq = freq) {
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, start + length);
+    envelope(osc, start, length, volume);
+  }
+
+  function noiseBurst(freq, delay, length, volume) {
+    const source = ctx.createBufferSource();
+    source.buffer = noise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = freq;
+    filter.Q.value = 1.4;
+    const output = ctx.createGain();
+    source.connect(filter);
+    filter.connect(output);
+    envelope({
+      connect: node => output.connect(node),
+      start: t => source.start(t),
+      stop: t => source.stop(t),
+    }, ctx.currentTime + delay, length, volume);
+  }
+
+  return {
+    unlock,
+    /* Wooden clack; black stones sound a little deeper than white. */
+    place(player, delay = 0) {
+      if (!ctx || throttled("place", 60)) return;
+      const pitch = player === 1 ? 1 : 1.25;
+      noiseBurst(1700 * pitch, delay, 0.06, 0.7);
+      tone(210 * pitch, delay, 0.09, 0.35, "sine", 95 * pitch);
+    },
+    /* Rising fanfare for a winning player. */
+    win(delay) {
+      if (!ctx || throttled("result", 500)) return;
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, delay + i * 0.12, 0.28, 0.22, "triangle"));
+      [523, 659, 784, 1047].forEach(f => tone(f, delay + 0.52, 0.8, 0.10, "triangle"));
+    },
+    /* Falling notes when the CPU wins. */
+    lose(delay) {
+      if (!ctx || throttled("result", 500)) return;
+      [392, 330, 262].forEach((f, i) => tone(f, delay + i * 0.2, 0.4, 0.22, "triangle", f * 0.96));
+    },
+    draw(delay) {
+      if (!ctx || throttled("result", 500)) return;
+      [440, 440].forEach((f, i) => tone(f, delay + i * 0.22, 0.25, 0.18));
+    },
+  };
+})();
+
+// Browsers only allow audio after the user has interacted with the page.
+document.addEventListener("pointerdown", SFX.unlock);
+document.addEventListener("keydown", SFX.unlock);
+
+/* =====================================================================
+   CPU: Minimax (negamax form) with Alpha-Beta pruning
+   - iterative deepening under a time limit
+   - transposition table (Zobrist hashing)
+   - move ordering and candidate pruning on large boards
+   - forced blocks do not use up search depth
+   Kept as one self-contained function so it can also run in a Web Worker.
+   Cells: 0 empty, 1 black, 2 white.
+   ===================================================================== */
+function createGomokuAI() {
+  const WIN = 1e7;
+  const TIMEOUT = {};
+
+  function choose({ board, n, k, player, timeMs, free }) {
+    const size = n * n;
+
+    // Every possible winning segment ("window") of length k.
+    const cellWins = Array.from({ length: size }, () => []);
+    let windows = 0;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        for (const [dr, dc] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+          const er = r + dr * (k - 1), ec = c + dc * (k - 1);
+          if (er < 0 || er >= n || ec < 0 || ec >= n) continue;
+          let iced = false;
+          for (let i = 0; i < k; i++) if (board[(r + dr * i) * n + c + dc * i] === 3) iced = true;
+          if (iced) continue;   // can never be completed
+          for (let i = 0; i < k; i++) cellWins[(r + dr * i) * n + c + dc * i].push(windows);
+          windows++;
+        }
+      }
+    }
+
+    // Value of a window that holds only one colour, indexed by stone count.
+    const W = k === 5 ? [0, 1, 12, 130, 1600, WIN] : [0, 1, 10, 90, WIN];
+    const attack = k === 5 ? [1, 12, 110, 1100, 100000] : [1, 12, 110, 100000];
+    const defend = k === 5 ? [0, 9, 80, 800, 50000] : [0, 9, 80, 50000];
+
+    const cells = new Int8Array(size);
+    const cnt = [null, new Int8Array(windows), new Int8Array(windows)];
+    const score = [0, 0, 0];
+    const fours = [0, 0, 0];       // windows one stone short of winning
+    const near = new Int16Array(size);
+    let alive = windows;           // windows that someone can still complete
+    let stones = 0, h1 = 0, h2 = 0;
+
+    let seed = 2463534242;
+    const rand = () => {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return seed >>> 0;
+    };
+    const zob = Array.from({ length: size * 2 }, () => [rand(), rand()]);
+
+    function touchNear(cell, delta) {
+      const r = (cell / n) | 0, c = cell % n;
+      for (let y = Math.max(0, r - 2); y <= Math.min(n - 1, r + 2); y++)
+        for (let x = Math.max(0, c - 2); x <= Math.min(n - 1, c + 2); x++) near[y * n + x] += delta;
+    }
+
+    function play(cell, p) {
+      const o = 3 - p;
+      for (const w of cellWins[cell]) {
+        const mine = cnt[p][w], theirs = cnt[o][w];
+        if (theirs === 0) {
+          score[p] += W[mine + 1] - W[mine];
+          if (mine + 1 === k - 1) fours[p]++;
+          if (mine === k - 1) fours[p]--;
+        } else if (mine === 0) {
+          score[o] -= W[theirs];
+          if (theirs === k - 1) fours[o]--;
+          alive--;
+        }
+        cnt[p][w]++;
+      }
+      cells[cell] = p;
+      stones++;
+      const z = zob[cell * 2 + p - 1];
+      h1 ^= z[0]; h2 ^= z[1];
+      touchNear(cell, 1);
+    }
+
+    function undo(cell, p) {
+      const o = 3 - p;
+      for (const w of cellWins[cell]) {
+        const mine = --cnt[p][w], theirs = cnt[o][w];
+        if (theirs === 0) {
+          score[p] -= W[mine + 1] - W[mine];
+          if (mine + 1 === k - 1) fours[p]--;
+          if (mine === k - 1) fours[p]++;
+        } else if (mine === 0) {
+          score[o] += W[theirs];
+          if (theirs === k - 1) fours[o]++;
+          alive++;
+        }
+      }
+      cells[cell] = 0;
+      stones--;
+      const z = zob[cell * 2 + p - 1];
+      h1 ^= z[0]; h2 ^= z[1];
+      touchNear(cell, -1);
+    }
+
+    /* Empty cells that would complete a line for p. */
+    function winningCells(p) {
+      const out = [];
+      for (let i = 0; i < size; i++) {
+        if (cells[i]) continue;
+        for (const w of cellWins[i]) {
+          if (cnt[p][w] === k - 1 && cnt[3 - p][w] === 0) { out.push(i); break; }
+        }
+      }
+      return out;
+    }
+
+    function orderedMoves(p, limit) {
+      const o = 3 - p, list = [];
+      for (let i = 0; i < size; i++) {
+        if (cells[i] || !near[i]) continue;
+        let s = 0;
+        for (const w of cellWins[i]) {
+          const mine = cnt[p][w], theirs = cnt[o][w];
+          if (theirs === 0) s += attack[mine];
+          if (mine === 0) s += defend[theirs];
+        }
+        const centre = Math.abs(((i / n) | 0) - (n - 1) / 2) + Math.abs((i % n) - (n - 1) / 2);
+        list.push([s - centre * 0.1, i]);
+      }
+      list.sort((a, b) => b[0] - a[0]);
+      if (list.length > limit) list.length = limit;
+      return list.map(e => e[1]);
+    }
+
+    const table = new Map();
+    let nodes = 0, deadline = Infinity;
+
+    function search(p, depth, alpha, beta, ply) {
+      if ((++nodes & 511) === 0 && Date.now() > deadline) throw TIMEOUT;
+      if (fours[p] > 0) return WIN - (ply + 1);        // side to move wins now
+      if (stones === size || alive === 0) return 0;    // draw
+
+      const o = 3 - p;
+      let forced = null;
+      if (fours[o] > 0) {
+        forced = winningCells(o);
+        if (forced.length > 1) return -(WIN - (ply + 2)); // two threats, one reply
+      }
+      if (depth <= 0 && (!forced || ply > 24)) return score[p] * 1.2 - score[o];
+
+      const key = h1 * 2097152 + (h2 >>> 11);
+      const hit = table.get(key);
+      const alpha0 = alpha;
+      if (hit && hit.depth >= depth) {
+        let v = hit.value;
+        if (v > WIN / 2) v -= ply; else if (v < -WIN / 2) v += ply;
+        if (hit.flag === 0) return v;
+        if (hit.flag === 1) alpha = Math.max(alpha, v); else beta = Math.min(beta, v);
+        if (alpha >= beta) return v;
+      }
+
+      const moves = forced || orderedMoves(p, 10);
+      if (!moves.length) return 0;
+      if (!forced && hit && hit.move >= 0) {
+        const at = moves.indexOf(hit.move);
+        if (at > 0) { moves.splice(at, 1); moves.unshift(hit.move); }
+      }
+
+      let best = -Infinity, bestMove = -1;
+      for (const m of moves) {
+        play(m, p);
+        const v = -search(o, forced ? depth : depth - 1, -beta, -alpha, ply + 1);
+        undo(m, p);
+        if (v > best) { best = v; bestMove = m; }
+        if (v > alpha) alpha = v;
+        if (alpha >= beta) break;                      // alpha-beta cut-off
+      }
+
+      let stored = best;
+      if (stored > WIN / 2) stored += ply; else if (stored < -WIN / 2) stored -= ply;
+      if (table.size > 400000) table.clear();
+      table.set(key, { depth, value: stored, flag: best <= alpha0 ? 2 : best >= beta ? 1 : 0, move: bestMove });
+      return best;
+    }
+
+    for (let i = 0; i < size; i++) if (board[i] === 3) cells[i] = 3; else if (board[i]) play(i, board[i]);
+
+    const started = Date.now();
+    const done = (move, depth, value) => ({ move, depth, value, nodes, ms: Date.now() - started });
+
+    if (stones === 0) return done(((n / 2) | 0) * n + ((n / 2) | 0), 0, 0);
+
+    const mine = winningCells(player);
+    if (mine.length) return done(mine[0], 1, WIN);
+    const theirs = winningCells(3 - player);
+    if (theirs.length) return done(theirs[0], 1, 0);
+
+    // Opponent is locked out: just build the line that is closest to five.
+    if (free) {
+      const lines = Array.from({ length: windows }, () => []);
+      cellWins.forEach((list, i) => list.forEach(w => lines[w].push(i)));
+      let most = -1, pick = -1;
+      for (const line of lines) {
+        if (line.some(i => cells[i] === 3 - player)) continue;
+        const own = line.filter(i => cells[i] === player).length;
+        if (own > most && own < k) { most = own; pick = line.find(i => !cells[i]); }
+      }
+      if (pick >= 0) return done(pick, 1, 0);
+    }
+
+    let moves = orderedMoves(player, 16);
+    if (!moves.length) moves = [cells.indexOf(0)];
+    let bestMove = moves[0], bestValue = 0, reached = 0;
+    deadline = started + timeMs;
+    const maxDepth = 12;
+
+    try {
+      for (let depth = 1; depth <= maxDepth; depth++) {
+        let alpha = -Infinity, iterMove = moves[0];
+        for (const m of moves) {
+          play(m, player);
+          const v = -search(3 - player, depth - 1, -Infinity, -alpha, 1);
+          undo(m, player);
+          if (v > alpha) { alpha = v; iterMove = m; }
+        }
+        // If every line now loses, keep the sturdier move from the last depth.
+        if (alpha < -WIN / 2 && reached) { bestValue = alpha; break; }
+        bestMove = iterMove; bestValue = alpha; reached = depth;
+        moves.splice(moves.indexOf(iterMove), 1);
+        moves.unshift(iterMove);
+        if (alpha > WIN / 2) break;
+      }
+    } catch (err) {
+      if (err !== TIMEOUT) throw err;   // board state is discarded after a timeout
+    }
+    return done(bestMove, reached, bestValue);
+  }
+
+  return { choose };
+}
+
+/* =====================================================================
+   Game rules (ported from GomokuEnv / is_winning_move)
+   ===================================================================== */
+function findWinLine(board, n, k, index) {
+  const player = board[index];
+  const row = (index / n) | 0, col = index % n;
+  for (const [dr, dc] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    const line = [index];
+    for (const sign of [1, -1]) {
+      let r = row + dr * sign, c = col + dc * sign;
+      while (r >= 0 && r < n && c >= 0 && c < n && board[r * n + c] === player) {
+        if (sign === 1) line.push(r * n + c); else line.unshift(r * n + c);
+        r += dr * sign;
+        c += dc * sign;
+      }
+    }
+    if (line.length >= k) {
+      line.sort((a, b) => a - b);
+      return line;
+    }
+  }
+  return null;
+}
+
+/* =====================================================================
+   Drawing helpers
+   ===================================================================== */
+const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function fitCanvas(canvas, width, height) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round(width * dpr), h = Math.round(height * dpr);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+function drawWood(ctx, width, height) {
+  const wood = ctx.createLinearGradient(0, 0, width, height);
+  wood.addColorStop(0, "#dcae7e");
+  wood.addColorStop(0.5, "#cf9a6b");
+  wood.addColorStop(1, "#c18a5b");
+  ctx.fillStyle = wood;
+  ctx.fillRect(0, 0, width, height);
+
+  // Procedural grain.
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 28; i++) {
+    const y = (i + 0.5) * height / 28;
+    ctx.strokeStyle = i % 3 ? "rgba(122, 72, 36, 0.10)" : "rgba(255, 228, 190, 0.14)";
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 12) {
+      const wave = Math.sin(x / 70 + i * 1.7) * 3 + Math.sin(x / 23 + i) * 1.2;
+      if (x === 0) ctx.moveTo(x, y + wave); else ctx.lineTo(x, y + wave);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawStone(ctx, x, y, radius, player, alpha = 1, lift = 0) {
+  if (radius <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(60, 32, 10, 0.30)";
+  ctx.beginPath();
+  ctx.arc(x + radius * 0.10, y + radius * 0.18, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  const cy = y - lift;
+  const shine = ctx.createRadialGradient(x - radius * 0.35, cy - radius * 0.4, radius * 0.1, x, cy, radius);
+  if (player === 1) {
+    shine.addColorStop(0, "#6a6a6a");
+    shine.addColorStop(0.65, "#141414");
+    shine.addColorStop(1, "#050505");
+  } else {
+    shine.addColorStop(0, "#ffffff");
+    shine.addColorStop(0.6, "#f5f3ec");
+    shine.addColorStop(1, "#cabfa6");
+  }
+  ctx.fillStyle = shine;
+  ctx.beginPath();
+  ctx.arc(x, cy, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* Drop animation: t goes 0 -> 1, returns how far above its square a stone is. */
+function dropLift(t, height) {
+  if (t >= 1) return 0;
+  if (t < 0.7) return height * (1 - (t / 0.7) ** 2);
+  return height * 0.12 * Math.sin((t - 0.7) / 0.3 * Math.PI);
+}
+
+/* =====================================================================
+   Menu animation: a short game that ends in five in a row
+   ===================================================================== */
+const demoCanvas = document.getElementById("demo");
+const DEMO_MOVES = [[4, 2], [3, 2], [3, 1], [4, 1], [5, 3], [5, 2], [2, 0], [4, 3], [6, 4]];
+
+function drawDemo(now) {
+  const width = demoCanvas.clientWidth;
+  if (!width) return;
+  const height = width * 5 / 9, cell = width / 9;
+  const ctx = fitCanvas(demoCanvas, width, height);
+  drawWood(ctx, width, height);
+
+  ctx.strokeStyle = "rgba(80, 50, 20, 0.45)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i <= 9; i++) { ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, height); }
+  for (let i = 0; i <= 5; i++) { ctx.moveTo(0, i * cell); ctx.lineTo(width, i * cell); }
+  ctx.stroke();
+
+  const step = 420, total = DEMO_MOVES.length * step + 2400;
+  const t = reducedMotion ? total - 700 : now % total;
+  const fade = t > total - 500 ? (total - t) / 500 : 1;
+
+  DEMO_MOVES.forEach(([col, row], i) => {
+    const age = (t - i * step) / 380;
+    if (age < 0) return;
+    drawStone(ctx, (col + 0.5) * cell, (row + 0.5) * cell, cell * 0.39,
+      i % 2 ? 2 : 1, Math.min(1, age * 3) * fade, dropLift(age, cell * 0.9));
+  });
+
+  const lineT = (t - DEMO_MOVES.length * step) / 500;
+  if (lineT > 0) {
+    const p = Math.min(1, lineT);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = "#b42828";
+    ctx.lineWidth = cell * 0.14;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(2.5 * cell, 0.5 * cell);
+    ctx.lineTo((2.5 + 4 * p) * cell, (0.5 + 4 * p) * cell);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/* =====================================================================
+   Game state and flow
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const boardCanvas = $("board");
+const THINK_MS = 1200;
+
+const state = {
+  n: 15, k: 5, mode: "cpu",
+  cpu: 1,                       // CPU colour; 1 (Black) means it moves first
+  board: [], turn: 1, moves: 0,
+  winner: 0, over: false, winLine: null,
+  last: -1, placedAt: new Map(), endedAt: 0,
+  hover: -1, cursor: -1,
+  thinking: false,
+};
+
+let worker = null;
+let workerBroken = false;
+let cpuTimer = 0;
+let gameId = 0;
+let resultTimer = 0;
+let pendingAction = null;
+
+const isCpuTurn = () => state.mode === "cpu" && state.turn === state.cpu && !state.over && !state.busy;
+const colourName = p => (p === 1 ? "Black" : "White");
+
+function cancelCpu() {
+  clearTimeout(cpuTimer);
+  if (worker && state.thinking) {
+    worker.terminate();
+    worker = null;
+  }
+  state.thinking = false;
+}
+
+function closeResult() {
+  clearTimeout(resultTimer);
+  if ($("resultDialog").open) $("resultDialog").close();
+}
+
+function showResult() {
+  const vsCpu = state.mode === "cpu";
+  const colour = colourName(state.winner);
+  let title, text;
+  if (!state.winner) {
+    title = "It's a draw";
+    text = "The board is full with no winning line.";
+  } else if (vsCpu) {
+    title = state.winner === state.cpu ? "CPU wins" : "You win!";
+    text = `${colour} got ${state.winLine.length} in a row.`;
+  } else {
+    title = `${colour} wins!`;
+    text = `Player ${state.winner} got ${state.winLine.length} in a row.`;
+  }
+  $("resultTitle").textContent = title;
+  $("resultText").textContent = text;
+  $("resultStones").innerHTML = (state.winner ? [state.winner] : [1, 2])
+    .map(p => `<span class="dot ${colourName(p).toLowerCase()}"></span>`).join("");
+  $("resultDialog").showModal();
+}
+
+/* Sound and pop-up once the game has been decided. */
+function concludeGame(wait = 0) {
+  const soundDelay = 0.45 + wait / 1000;
+  if (!state.winner) SFX.draw(soundDelay);
+  else if (state.mode === "cpu" && state.winner === state.cpu) SFX.lose(soundDelay);
+  else SFX.win(soundDelay);
+  // Wait so the winning line can be seen first.
+  resultTimer = setTimeout(showResult, wait + (reducedMotion ? 500 : 1200));
+}
+
+/* Ask before throwing away a game that is still in progress. */
+function askBefore(title, yesLabel, action) {
+  if (state.over) return action();
+  cancelCpu();                        // the CPU waits while the question is open
+  pendingAction = action;
+  $("confirmTitle").textContent = title;
+  $("confirmYes").textContent = yesLabel;
+  $("confirmDialog").returnValue = "";
+  $("confirmDialog").showModal();
+}
+
+const requestRestart = () => askBefore("Are you sure you want to restart?", "Restart", newGame);
+const requestMenu = () => askBefore("Are you sure you want to quit?", "Quit", goToMenu);
+
+function newGame() {
+  cancelCpu();
+  $("banner").className = "";
+  closeResult();
+  gameId++;
+  Object.assign(state, {
+    cpu: Math.random() < 0.5 ? 1 : 2,   // fresh coin toss every match
+    board: new Array(state.n * state.n).fill(0),
+    turn: 1, next: 0, thresholds: rollThresholds(), locks: [0, 0, 0], back: 0, ice: [], wave: null, fx: null,
+    busy: false, pick: null, winner: 0, over: false, winLine: null,
+    last: -1, placedAt: new Map(), endedAt: 0, hover: -1, cursor: -1,
+  });
+  updatePanel();
+  if (isCpuTurn()) cpuMove();
+}
+
+const MEDIANS = [34, 68, 113];   // about 15%, 30% and 50% of the board
+const SPREADS = [4, 4, 6];       // each threshold is its median ± spread
+
+/* One random value per milestone. The ranges never overlap, so they stay in order. */
+const rollThresholds = () => MEDIANS.map((median, m) => {
+  const range = Array.from({ length: 2 * SPREADS[m] + 1 }, (_, i) => median - SPREADS[m] + i);
+  return range[Math.floor(Math.random() * range.length)];
+});
+const POWERS = [
+  ["shield", 30, "Shield: Ice Barrier"], ["remove", 30, "Removal: Piece Elimination"],
+  ["swap", 20, "Swap: Piece Conversion"], ["lock", 10, "Disability: Turn Lock"],
+  ["disguise", 10, "Disguise: Hidden Board"],
+];
+const who = p => state.mode === "cpu" ? (p === state.cpu ? "CPU" : "You") : "Player " + p;
+const stoneCount = () => state.board.filter(v => v === 1 || v === 2).length;
+const lineCells = (row, i) => Array.from({ length: state.n }, (_, j) => row ? i * state.n + j : j * state.n + i);
+const isIced = index => state.ice.some(l => lineCells(l.row, l.i).includes(index));
+
+/* Runs fn later, unless a new match began. Waits while a confirmation is open. */
+function later(fn, ms) {
+  const id = gameId;
+  setTimeout(function run() {
+    if (id !== gameId) return;
+    if ($("confirmDialog").open) return setTimeout(run, 200);
+    fn();
+  }, ms);
+}
+
+let bannerTimer = 0;
+function banner(text, kind = "", ms = 2000) {
+  const el = $("banner");
+  clearTimeout(bannerTimer);
+  el.className = "";
+  void el.offsetWidth;                 // restart the animation
+  el.textContent = text;
+  el.className = "show " + kind;
+  bannerTimer = setTimeout(() => el.className = "", ms);
+}
+
+function place(index) {
+  if (state.over || state.board[index] !== 0) return;
+  const player = state.turn;
+  state.board[index] = player;
+  state.last = index;
+  state.placedAt.set(index, performance.now());
+  SFX.place(player, reducedMotion ? 0 : 0.18);   // as the stone lands
+  const line = findWinLine(state.board, state.n, state.k, index);
+  if (line) return endGame(player, line);
+  if (stoneCount() >= state.thresholds[state.next]) return activate();
+  advance();
+}
+
+function endGame(winner, line) {
+  const now = performance.now();
+  Object.assign(state, { over: true, busy: false, pick: null, winner, winLine: line, locks: [0, 0, 0] });
+  let wait = 0;
+  if (state.wave) {                    // True Board Reveal comes first
+    state.wave = { at: now, from: state.wave.to, to: 0 };
+    wait = reducedMotion ? 0 : 1600;
+    banner("The true board is revealed!", "disguise", 2200);
+  }
+  state.endedAt = now + wait;
+  updatePanel();
+  concludeGame(wait);
+}
+
+/* Pass the turn, skipping locked players. */
+function advance() {
+  state.busy = false;
+  state.pick = null;
+  if (!state.board.includes(0)) return endGame(0, null);
+  let next = 3 - state.turn;
+  while (state.locks[next] > 0) {
+    const left = --state.locks[next];
+    banner(`${who(next).toUpperCase()} DISABLED – ${left} TURNS REMAINING`, "lock", 1600);
+    if (!left) state.back = next;
+    next = 3 - next;
+  }
+  if (next === state.back) {
+    banner(`${who(next)}: lock broken, back in play!`, "recover");
+    state.back = 0;
+  }
+  state.turn = next;
+  updatePanel();
+  if (isCpuTurn()) cpuMove();
+}
+
+function activate() {
+  state.next++;                        // each milestone fires once
+  state.busy = true;
+  const by = Math.random() < 0.5 ? 1 : 2;
+  let roll = Math.random() * 100;
+  const [type, , name] = POWERS.find(power => (roll -= power[1]) < 0);
+  updatePanel();
+  banner(`${who(by)} received ${name}`, type, 2200);
+  later(() => usePower(type, by), 2300);
+}
+
+/* Lock length: 5 turns 5% of the time, otherwise 3 or 4 equally. */
+function rollLockTurns() {
+  const roll = Math.random() * 100;
+  return roll < 5 ? 5 : roll < 52.5 ? 4 : 3;
+}
+
+function usePower(type, by) {
+  const now = performance.now(), foe = 3 - by;
+  if (type === "lock") {
+    const turns = state.locks[foe] = rollLockTurns();
+    banner(`${who(foe).toUpperCase()} DISABLED – ${turns} TURNS REMAINING`, "lock");
+    return later(advance, 1400);
+  }
+  if (type === "disguise") {
+    state.wave = { at: now, from: state.wave ? state.wave.to : 0, to: by };
+    return later(advance, 1600);
+  }
+  if (type !== "shield" && !state.board.includes(foe)) return advance();
+  state.pick = { type, by, row: null, targets: [] };
+  updatePanel();
+  if (state.mode === "cpu" && by === state.cpu) later(cpuPick, 700);
+}
+
+const foeCount = by => state.board.filter(v => v === 3 - by).length;
+
+function applyPick(index) {
+  const pick = state.pick;
+  if (!pick) return;                              // one execution per activation
+  const { type, by, targets } = pick, n = state.n, now = performance.now(), foe = 3 - by;
+  if (type === "shield") {                        // first a row, then a column
+    const row = pick.row === null, i = row ? (index / n) | 0 : index % n;
+    if (state.ice.some(l => l.row === row && l.i === i)) return banner("That line is already frozen", "", 1200);
+    if (row) { pick.row = i; return updatePanel(); }
+    state.ice.push({ row: true, i: pick.row, at: now }, { row: false, i, at: now + (reducedMotion ? 0 : n * 60) });
+    for (const c of [...lineCells(true, pick.row), ...lineCells(false, i)]) if (!state.board[c]) state.board[c] = 3;
+    state.pick = null;
+    SFX.place(by);
+    updatePanel();
+    return later(advance, 2200);
+  }
+  if (state.board[index] !== foe) return banner("Choose an opponent's piece", "", 1200);
+  const at = targets.indexOf(index);
+  if (at >= 0) targets.splice(at, 1); else targets.push(index);   // click again to undo
+  if (targets.length < Math.min(3, foeCount(by))) return updatePanel();
+
+  state.fx = targets.map((i, j) => ({ type, i, was: foe, at: now + j * 250 }));
+  for (const i of targets) state.board[i] = type === "swap" ? by : isIced(i) ? 3 : 0;
+  if (targets.includes(state.last)) state.last = -1;
+  state.pick = null;
+  banner(`Pieces selected: ${targets.length}/${targets.length}. ${type === "swap" ? "Converting!" : "Removing!"}`, type, 1500);
+  SFX.place(by);
+  updatePanel();
+  const line = type === "swap" && targets.map(i => findWinLine(state.board, n, state.k, i)).find(Boolean);
+  later(() => line ? endGame(by, line) : advance(), 1700);
+}
+
+/* The CPU scores targets on the real board, then selects them one by one. */
+function cpuPick() {
+  const { type, by } = state.pick, n = state.n, foe = 3 - by;
+  const windows = [];
+  for (let i = 0; i < n * n; i++) {
+    for (const [dr, dc] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+      const r = (i / n) | 0, c = i % n, er = r + dr * 4, ec = c + dc * 4;
+      if (er < n && ec >= 0 && ec < n) windows.push([0, 1, 2, 3, 4].map(j => (r + dr * j) * n + c + dc * j));
+    }
+  }
+  const rate = board => windows.reduce((total, cells) => {
+    const count = [0, 0, 0, 0];
+    for (const c of cells) count[board[c]]++;
+    if (count[3]) return total;
+    if (!count[foe] && count[by]) return total + 10 ** count[by];
+    if (!count[by] && count[foe]) return total - 1.2 * 10 ** count[foe];
+    return total;
+  }, 0);
+
+  let picks = [], top = -Infinity;
+  if (type === "shield") {
+    const free = row => [...Array(n).keys()].filter(i => !state.ice.some(l => l.row === row && l.i === i));
+    for (const r of free(true)) for (const c of free(false)) {
+      const board = state.board.slice();
+      for (const x of [...lineCells(true, r), ...lineCells(false, c)]) if (!board[x]) board[x] = 3;
+      const value = rate(board);
+      if (value > top) { top = value; picks = [r * n, c]; }
+    }
+  } else {
+    const board = state.board.slice(), need = Math.min(3, foeCount(by));
+    const change = c => board[c] = type === "swap" ? by : isIced(c) ? 3 : 0;
+    // A swap that completes five wins at once.
+    const winning = type === "swap" && windows.find(w => w.every(c => board[c] === by || board[c] === foe) &&
+      w.filter(c => board[c] === foe).length <= need);
+    if (winning) picks = winning.filter(c => board[c] === foe);
+    picks.forEach(change);
+    while (picks.length < need) {
+      let best = -1;
+      top = -Infinity;
+      board.forEach((v, c) => {
+        if (v !== foe) return;
+        change(c);
+        const value = rate(board);
+        board[c] = foe;
+        if (value > top) { top = value; best = c; }
+      });
+      picks.push(best);
+      change(best);
+    }
+  }
+  const step = j => later(() => {
+    applyPick(picks[j]);
+    if (j + 1 < picks.length) step(j + 1);
+  }, 600);
+  step(0);
+}
+
+/* A click or Enter on a square. */
+function act(index) {
+  if (state.over) return;
+  if (state.pick) {
+    if (!(state.mode === "cpu" && state.pick.by === state.cpu)) applyPick(index);
+  } else if (!state.busy && !isCpuTurn()) place(index);
+}
+
+function cpuMove() {
+  state.thinking = true;
+  updatePanel();
+  const id = gameId;
+  const started = performance.now();
+  const request = { board: state.board.slice(), n: state.n, k: state.k, player: state.cpu, timeMs: THINK_MS,
+    free: state.locks[3 - state.cpu] > 0 };
+
+  const finish = result => {
+    if (id !== gameId) return;
+    // A short pause so instant replies are still easy to follow.
+    cpuTimer = setTimeout(() => {
+      if (id !== gameId) return;
+      state.thinking = false;
+      place(result.move);
+    }, Math.max(0, 450 - (performance.now() - started)));
+  };
+
+  const runHere = () => {
+    cpuTimer = setTimeout(() => {
+      if (id === gameId) finish(createGomokuAI().choose(request));
+    }, 60);
+  };
+
+  if (workerBroken) return runHere();
+  try {
+    if (!worker) {
+      const source = "const ai = (" + createGomokuAI.toString() + ")();" +
+        "onmessage = e => postMessage(ai.choose(e.data));";
+      worker = new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
+    }
+    worker.onmessage = e => finish(e.data);
+    worker.onerror = () => { workerBroken = true; worker = null; if (id === gameId) runHere(); };
+    worker.postMessage(request);
+  } catch (err) {
+    workerBroken = true;
+    runHere();
+  }
+}
+
+function updatePanel() {
+  const vsCpu = state.mode === "cpu";
+  const names = vsCpu ? (state.cpu === 1 ? ["CPU", "You"] : ["You", "CPU"]) : ["Player 1", "Player 2"];
+  [$("p1"), $("p2")].forEach((el, i) => {
+    el.querySelector("strong").textContent = names[i];
+    el.querySelector("small").textContent = colourName(i + 1) + (i === 0 ? " · moves first" : "");
+    if (state.locks[i + 1]) el.querySelector("small").textContent = `⚡ Disabled: ${state.locks[i + 1]} turns left`;
+    el.classList.toggle("stunned", state.locks[i + 1] > 0);
+    el.classList.toggle("active", state.over ? state.winner === i + 1 : state.turn === i + 1);
+  });
+
+  let text;
+  if (state.over) {
+    if (!state.winner) text = "Draw. Press R to restart.";
+    else if (vsCpu) text = state.winner === state.cpu ? "CPU wins. Press R to restart." : "You win. Press R to restart.";
+    else text = colourName(state.winner) + " wins. Press R to restart.";
+  } else if (isCpuTurn()) {
+    text = stoneCount() === 0 ? "CPU goes first…" : "CPU is thinking…";
+  } else {
+    text = vsCpu ? (stoneCount() === 0 ? "You go first. Click a square." : "Your turn. Click a square to place.") : colourName(state.turn) + "'s turn.";
+  }
+  const pick = state.pick;
+  if (pick) {
+    text = `${who(pick.by)}: ` + (pick.type === "shield"
+      ? (pick.row === null ? "select a row to freeze" : "now select a column to freeze")
+      : `pick opponent pieces to ${pick.type === "swap" ? "convert" : "remove"}. Pieces selected: ${pick.targets.length}/${Math.min(3, foeCount(pick.by))}`);
+  } else if (state.busy) text = "Superpower!";
+  $("status").textContent = text;
+
+
+  $("restartBtn").textContent = state.over ? "Play again" : "Restart";
+  $("restartBtn").classList.toggle("pulse", state.over);
+
+  let info = `${state.n}×${state.n} · connect ${state.k} · ` +
+    (vsCpu ? "vs CPU" : "two players");
+  $("info").innerHTML = info + "<br>R restart · Esc menu";
+}
+
+/* =====================================================================
+   Board rendering and input
+   ===================================================================== */
+function layout() {
+  const available = Math.min($("game").clientWidth, 760);
+  const size = Math.max(260, Math.min(available, window.innerHeight - 270));
+  const fitted = Math.min(size, available);
+  const pad = Math.max(18, Math.round(fitted * 0.05));
+  return { size: fitted, pad, cell: (fitted - pad * 1.5) / state.n };
+}
+
+function cellCentre(index, { pad, cell }) {
+  return [pad + (index % state.n + 0.5) * cell, pad + (((index / state.n) | 0) + 0.5) * cell];
+}
+
+function drawBoard(now) {
+  if (!state.board.length) return;
+  const geo = layout();
+  const { size, pad, cell } = geo;
+  boardCanvas.style.width = boardCanvas.style.height = size + "px";
+  const ctx = fitCanvas(boardCanvas, size, size);
+  drawWood(ctx, size, size);
+
+  const end = pad + cell * state.n;
+  ctx.strokeStyle = "rgba(80, 50, 20, 0.85)";
+  ctx.lineWidth = state.n > 9 ? 1 : 2;
+  ctx.beginPath();
+  for (let i = 0; i <= state.n; i++) {
+    const at = pad + i * cell;
+    ctx.moveTo(at, pad); ctx.lineTo(at, end);
+    ctx.moveTo(pad, at); ctx.lineTo(end, at);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = "#4a2f14";
+  ctx.font = `600 ${Math.max(9, Math.min(15, cell * 0.42))}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < state.n; i++) {
+    ctx.fillText(i + 1, pad + (i + 0.5) * cell, pad / 2 + 1);
+    ctx.fillText(i + 1, pad / 2, pad + (i + 0.5) * cell);
+  }
+
+  const radius = cell * 0.40;
+  for (const line of state.ice) {
+    lineCells(line.row, line.i).forEach((c, j) => {
+      if (!reducedMotion && now - line.at < j * 60) return;
+      const [x, y] = cellCentre(c, geo), a = cell * 0.3;
+      ctx.fillStyle = "rgba(170, 220, 250, 0.8)";
+      ctx.fillRect(x - cell / 2, y - cell / 2, cell, cell);
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let s = 0; s < 3; s++) {
+        const dx = a * Math.cos(s * Math.PI / 3), dy = a * Math.sin(s * Math.PI / 3);
+        ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy);
+      }
+      ctx.stroke();
+      if (!line.row && state.ice.some(l => l.row && l.i === ((c / state.n) | 0))) {   // intersection
+        ctx.fillStyle = "rgba(40, 120, 210, 0.45)";
+        ctx.fillRect(x - cell / 2, y - cell / 2, cell, cell);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - cell * 0.4, y - cell * 0.4, cell * 0.8, cell * 0.8);
+      }
+    });
+  }
+
+  state.board.forEach((player, i) => {
+    if (player !== 1 && player !== 2) return;
+    const [x, y] = cellCentre(i, geo);
+    const t = reducedMotion ? 1 : (now - state.placedAt.get(i)) / 260;
+    let look = player, size = radius;
+    if (state.wave) {   // disguise / reveal sweeps diagonally; ownership never changes
+      const w = state.wave;
+      const dt = reducedMotion ? 999 : now - w.at - (((i / state.n) | 0) + i % state.n) * 40;
+      look = (dt > 0 ? w.to : w.from) || player;
+      if (Math.abs(dt) < 130) size = radius * (0.35 + 0.65 * Math.abs(dt) / 130);
+    }
+    drawStone(ctx, x, y, size, look, Math.max(0, Math.min(1, t * 3)), dropLift(t, cell * 0.7));
+  });
+
+  if (state.last >= 0 && !state.winLine) {
+    const [x, y] = cellCentre(state.last, geo);
+    ctx.fillStyle = "#d63a2f";
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (const fx of state.fx || []) {
+    const ft = reducedMotion ? 1 : Math.max(0, (now - fx.at) / 900);
+    if (ft >= 1) continue;
+    const [x, y] = cellCentre(fx.i, geo), look = state.wave ? state.wave.to : fx.was;
+    if (fx.type === "remove") drawStone(ctx, x + ft * cell * 5, y - Math.sin(ft * 2.4) * cell * 5, radius * (1 - ft / 2), look, 1 - ft);
+    else drawStone(ctx, x, y, radius * Math.abs(Math.cos(ft * Math.PI / 2)), look);
+    if (!ft) continue;
+    ctx.strokeStyle = "#ffe27a";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, radius + ft * cell, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const pick = state.pick, hover = state.hover >= 0 ? state.hover : state.cursor;
+  const tint = (c, colour) => {
+    const [x, y] = cellCentre(c, geo);
+    ctx.fillStyle = colour;
+    ctx.fillRect(x - cell / 2, y - cell / 2, cell, cell);
+  };
+  const ring = (c, colour, width) => {
+    const [x, y] = cellCentre(c, geo);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(x, y, radius + 1, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  if (pick && pick.type === "shield") {
+    const rows = pick.row === null;
+    for (let i = 0; i < state.n; i++) {
+      if (state.ice.some(l => l.row === rows && l.i === i)) continue;
+      const on = hover >= 0 && i === (rows ? (hover / state.n) | 0 : hover % state.n);
+      if (on || i % 2) lineCells(rows, i).forEach(c => tint(c, on ? "rgba(40, 130, 220, 0.5)" : "rgba(150, 210, 255, 0.25)"));
+    }
+    if (!rows) lineCells(true, pick.row).forEach(c => tint(c, "rgba(40, 130, 220, 0.5)"));
+  } else if (pick) {
+    // On a disguised board, marking every valid target would reveal the owners.
+    if (!state.wave) state.board.forEach((v, c) => { if (v === 3 - pick.by) ring(c, "#ffe27a", 2); });
+    pick.targets.forEach(c => ring(c, "#d63a2f", 4));
+    if (hover >= 0) tint(hover, "rgba(60, 150, 230, 0.35)");
+  }
+
+  if (!state.over && !state.busy && !isCpuTurn()) {
+    const target = state.hover >= 0 ? state.hover : state.cursor;
+    if (target >= 0 && !state.board[target]) {
+      const [x, y] = cellCentre(target, geo);
+      drawStone(ctx, x, y, radius, state.wave ? state.wave.to : state.turn, 0.4);
+    }
+  }
+
+  if (state.cursor >= 0 && document.activeElement === boardCanvas) {
+    const [x, y] = cellCentre(state.cursor, geo);
+    ctx.strokeStyle = "#b42828";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - cell / 2 + 1, y - cell / 2 + 1, cell - 2, cell - 2);
+  }
+
+  if (state.winLine && now >= state.endedAt) {
+    const p = reducedMotion ? 1 : Math.min(1, Math.max(0, (now - state.endedAt - 260) / 450));
+    const [x1, y1] = cellCentre(state.winLine[0], geo);
+    const [x2, y2] = cellCentre(state.winLine[state.winLine.length - 1], geo);
+    ctx.strokeStyle = "#d63a2f";
+    ctx.lineCap = "round";
+    if (p > 0) {
+      ctx.lineWidth = Math.max(3, cell * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p);
+      ctx.stroke();
+    }
+    if (p >= 1) {
+      const pulse = reducedMotion ? 0 : Math.sin(now / 220) * 1.5;
+      ctx.lineWidth = 2;
+      for (const i of state.winLine) {
+        const [x, y] = cellCentre(i, geo);
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 2 + pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function cellAt(event) {
+  const rect = boardCanvas.getBoundingClientRect();
+  const { pad, cell } = layout();
+  const col = Math.floor((event.clientX - rect.left - pad) / cell);
+  const row = Math.floor((event.clientY - rect.top - pad) / cell);
+  if (row < 0 || row >= state.n || col < 0 || col >= state.n) return -1;
+  return row * state.n + col;
+}
+
+boardCanvas.addEventListener("pointermove", e => {
+  if (e.pointerType === "mouse") state.hover = cellAt(e);
+});
+boardCanvas.addEventListener("pointerleave", () => { state.hover = -1; });
+boardCanvas.addEventListener("click", e => {
+  const index = cellAt(e);
+  if (index >= 0) act(index);
+});
+
+function show(screen) {
+  $("menu").classList.toggle("active", screen === "menu");
+  $("game").classList.toggle("active", screen === "game");
+}
+
+function goToMenu() {
+  cancelCpu();
+  closeResult();
+  gameId++;
+  $("banner").className = "";
+  show("menu");
+}
+
+document.querySelectorAll("[data-mode]").forEach(button => {
+  button.addEventListener("click", () => {
+    state.mode = button.dataset.mode;
+    show("game");
+    newGame();
+  });
+});
+
+$("howBtn").addEventListener("click", () => $("howDialog").showModal());
+// A click on the dimmed backdrop closes the dialog too.
+$("howDialog").addEventListener("click", e => {
+  const box = e.currentTarget.getBoundingClientRect();
+  const outside = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+  if (e.target === e.currentTarget && outside) e.currentTarget.close();
+});
+
+$("menuBtn").addEventListener("click", requestMenu);
+$("restartBtn").addEventListener("click", requestRestart);
+$("againBtn").addEventListener("click", newGame);
+$("homeBtn").addEventListener("click", goToMenu);
+// The winner pop-up stays until one of its two options is chosen.
+$("resultDialog").addEventListener("cancel", e => e.preventDefault());
+$("confirmDialog").addEventListener("close", e => {
+  if (e.currentTarget.returnValue === "yes") pendingAction();
+  else if (isCpuTurn()) cpuMove();    // carry on where the game left off
+  pendingAction = null;
+});
+
+document.addEventListener("keydown", e => {
+  if (!$("game").classList.contains("active") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($("confirmDialog").open) return;          // Esc closes it natively
+  if (e.key === "Escape") {
+    e.preventDefault();                         // or it would close the new pop-up
+    if (!e.repeat) requestMenu();
+    return;
+  }
+  if (e.key === "r" || e.key === "R") {
+    if (!e.repeat) requestRestart();
+    return;
+  }
+  if ($("resultDialog").open || document.activeElement !== boardCanvas) return;
+
+  const step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+  if (step) {
+    e.preventDefault();
+    const start = state.cursor >= 0 ? state.cursor : Math.floor(state.n * state.n / 2);
+    const row = Math.min(state.n - 1, Math.max(0, ((start / state.n) | 0) + step[0]));
+    const col = Math.min(state.n - 1, Math.max(0, start % state.n + step[1]));
+    state.cursor = row * state.n + col;
+    state.hover = -1;
+  } else if ((e.key === "Enter" || e.key === " ") && state.cursor >= 0) {
+    e.preventDefault();
+    act(state.cursor);
+  }
+});
+
+function frame(now) {
+  if ($("menu").classList.contains("active")) drawDemo(now);
+  else drawBoard(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
